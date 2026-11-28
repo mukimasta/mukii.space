@@ -1,0 +1,4 @@
+backToParent = "Back"
+backTo = "Back to {{ .Name }}"
+toggleDarkMode = "Toggle dark mode"
+otherLanguages = "Other languages"

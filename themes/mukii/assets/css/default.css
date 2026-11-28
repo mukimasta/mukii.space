@@ -483,6 +483,7 @@ sup[id^="fnref"] a {
 
 /* ---------------------------------------------------------------- SoundMat docs */
 
+.lang-switch,
 .soundmat-lang-switch {
   display: flex;
   align-items: center;
@@ -491,21 +492,25 @@ sup[id^="fnref"] a {
   font-size: 14px;
 }
 
+.lang-switch__link,
 .soundmat-lang-switch__link {
   text-decoration: none;
   opacity: 0.6;
 }
 
+.lang-switch__link:hover,
 .soundmat-lang-switch__link:hover {
   opacity: 1;
 }
 
+.lang-switch__link.is-active,
 .soundmat-lang-switch__link.is-active {
   opacity: 1;
   font-weight: 500;
   pointer-events: none;
 }
 
+.lang-switch__sep,
 .soundmat-lang-switch__sep {
   opacity: 0.45;
   user-select: none;

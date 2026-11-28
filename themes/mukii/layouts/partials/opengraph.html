@@ -54,7 +54,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:type" content="website">
 <meta property="og:url" content="{{ .Permalink }}">
-<meta property="og:locale" content="{{- site.Language.LanguageCode -}}">
+<meta property="og:locale" content="{{- replace site.Language.LanguageCode "-" "_" -}}">
 
 <!-- Twitter Cards -->
 <meta name="twitter:card" content="summary_large_image">

@@ -23,6 +23,11 @@
     <meta name="robots" content="noindex, nofollow">
     {{- else }}
     <link rel="canonical" href="{{ .Permalink }}">
+        {{- if and (in (slice "page" "section" "home") .Kind) (where .Translations "Language.Lang" "ne" .Language.Lang) }}
+            {{- range .AllTranslations }}
+    <link rel="alternate" hreflang="{{ .Language.LanguageCode }}" href="{{ .Permalink }}">
+            {{- end }}
+        {{- end }}
         {{- if not .Site.Params.disableSocialMeta }}
 {{ partial "opengraph.html" . }}
         {{- end }}

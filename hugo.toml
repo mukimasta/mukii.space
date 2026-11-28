@@ -1,7 +1,12 @@
 baseURL = 'https://mukii.space/'
-languageCode = 'en-us'
 title = 'mukii.space'
 mainSections = []
+
+# Chinese is the site's language and keeps the root URLs; a page gets an
+# English version at /en/... by adding index.en.md (or _index.en.md) beside
+# its index.md. Pages without one exist only in Chinese.
+defaultContentLanguage = 'zh'
+defaultContentLanguageInSubdir = false
 
 theme = 'mukii'
 
@@ -30,3 +35,13 @@ copyrightName = 'MUKIMASTA'
 publishResources = false
 [cascade.target]
 path = '{/projects/**}'
+
+[languages.zh]
+weight = 1
+languageCode = 'zh-CN'
+languageName = '中文'
+
+[languages.en]
+weight = 2
+languageCode = 'en-US'
+languageName = 'English'

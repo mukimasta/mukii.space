@@ -1,0 +1,4 @@
+backToParent = "上一级"
+backTo = "返回{{ .Name }}"
+toggleDarkMode = "切换深色模式"
+otherLanguages = "其他语言"

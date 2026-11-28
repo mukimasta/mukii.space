@@ -1,5 +1,6 @@
 {{- define "main" }}
 {{ partial "soundmat-lang-switch.html" . }}
+{{ partial "lang-switch.html" . }}
     <h1>{{ .Title | .RenderString }}</h1>
     <h4>{{ .Params.description }}</h4>
 

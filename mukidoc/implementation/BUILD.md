@@ -65,6 +65,19 @@ Jetson 上的 Hugo 在 `~/.local/hugo-0.156/hugo`（和 Cloudflare 同版本）�
 
 模板：`layouts/shortcodes/{img,side,row}.html`，图片处理在 `layouts/partials/project/image.html`，markdown 图片走 `layouts/_markup/render-image.html`（只在项目页处理，别处输出和原来一样；为此 `hugo.toml` 关了 `wrapStandAloneImageWithinParagraph`，独立成行的图片由这个模板自己包 `<p>`）。样式在 `default.css` 的 project pages 一节，看大图的脚本 `assets/js/lightbox.js` 只在项目页加载。
 
+### 英文版（多语言）
+
+2026-11-27 起网站开了 Hugo 多语言（`hugo.toml` 的 `[languages]`）。中文是默认语言，地址不变；英文在 `/en/` 下。给一页加英文版，就在它的 `index.md`（目录页是 `_index.md`）旁边放一个 `index.en.md`，页面地址自动是 `/en/<原地址>`。
+
+- 有英文版的页面，标题上方自动出现「中文 · English」切换，`<head>` 里有 `hreflang`；没有的页面只有中文，样子不变。切换在 `themes/mukii/layouts/partials/lang-switch.html`，主题里的字样（返回上一级、深色模式按钮的读屏文字）在 `themes/mukii/i18n/`。
+- 英文页和中文页在同一个文件夹，图片共用一份。项目页里用 `{{< html >}}` 手写、写相对地址的图（如 SoundMat 的 `img/...`），英文页要写成完整路径 `/projects/<名>/img/...`。
+- 图里有中文的，英文页用另存的英文副本，文件名加 `-en`（如 `mukiintelligence/1-world-en.svg`）。
+- SoundMat 项目页的两个小部件是编译好的包，源码不在仓库里；英文版是 `static/projects/soundmat/widgets/en/`，把 `shell-*.js` 里的 5 句中文换成英文。小部件重新编译时，英文版要跟着重做。
+- SoundMat 文档（`/soundmat/docs/`）早于多语言，中英文都在中文语言下、用 `translationKey` 和 `alternates` 自己配对，自己画切换；`lang-switch` 遇到同一语言内的配对会跳过它们。
+- 首页的英文版 `/en/` 是 `content/_index.en.md`，链到没有英文版的页面时标「(in Chinese)」。
+- `/sitemap.xml` 现在是索引，分别指向 `/zh/sitemap.xml` 和 `/en/sitemap.xml`。全站巡检从这两份取页面。
+- 网页的 `lang` 现在是 `zh-CN`（以前误写成 `en-us`）；页面 front matter 写了 `docLang` 的（SoundMat 英文文档）用它。
+
 ### 主题的来源
 
 `themes/mukii` 是从 dario（GrantBirki/dario，MIT）复制进来改的，原许可保留在 `themes/mukii/LICENSE`。模板骨架、深色模式和脚注脚本、分享预览图沿用 dario 的结构；样式整份重写。

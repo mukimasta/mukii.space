@@ -1,0 +1,19 @@
+{{- /* "中文 · English" on a page that has a version in another site language
+       (index.en.md beside index.md). Pages in one language show nothing.
+       (The SoundMat docs pair their zh and en pages inside one language with
+       translationKey and draw their own switch; those are skipped here.) */ -}}
+{{- $others := where .Translations "Language.Lang" "ne" .Language.Lang -}}
+{{- if $others -}}
+<nav class="lang-switch" aria-label="{{ i18n "otherLanguages" }}">
+  {{- range $i, $p := .AllTranslations }}
+  {{- if or (eq $p $) (ne $p.Language.Lang $.Language.Lang) }}
+  {{- if $i }}<span class="lang-switch__sep" aria-hidden="true">·</span>{{ end }}
+  {{- if eq $p $ }}
+  <span class="lang-switch__link is-active" lang="{{ $p.Language.LanguageCode }}">{{ $p.Language.LanguageName }}</span>
+  {{- else }}
+  <a class="lang-switch__link" href="{{ $p.RelPermalink }}" hreflang="{{ $p.Language.LanguageCode }}" lang="{{ $p.Language.LanguageCode }}">{{ $p.Language.LanguageName }}</a>
+  {{- end }}
+  {{- end }}
+  {{- end }}
+</nav>
+{{- end -}}

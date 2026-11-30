@@ -26,6 +26,8 @@ Jetson 上的 Hugo 在 `~/.local/hugo-0.156/hugo`（和 Cloudflare 同版本）�
 
 绑在 Jetson 的 Tailscale 地址上，Hanlin 在 Mac 上用 `http://100.124.252.60:1313/` 打开；只在 Jetson 本机看可以绑 `127.0.0.1`。
 
+Jetson 内存紧，看完就停。要让预览一直开着给人看，在仓库根目录用 `systemd-run --user --unit blog-preview --same-dir <上面的命令>` 起，名字一看就知道是什么；看完 `systemctl --user stop blog-preview`。2026-11 曾有一个预览忘了停，开了 10 天。
+
 ### 视频
 
 文章里的 HTML 会被 Hugo 删掉（没开 `unsafe`），视频用短代码嵌入，模板在 `layouts/shortcodes/`：

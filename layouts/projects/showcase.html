@@ -74,10 +74,6 @@ svg text{font-family:Kalam,"Noto Sans SC",cursive;fill:var(--ink)}
 .tip{position:absolute;z-index:3;max-width:min(300px,calc(100% - 16px));background:var(--panel);border:2px solid var(--ink);border-radius:12px 15px 11px 14px;box-shadow:4px 4px 0 var(--ink);padding:10px 14px;font-size:16px;pointer-events:none;animation:pop .25s ease both}
 .tip b{display:block;font:700 20px/1.2 Kalam,"Noto Sans SC",cursive}
 .tip[hidden]{display:none}
-.cap{position:absolute;left:0;right:0;top:2px;text-align:center;font:700 clamp(17px,2vw,24px)/1.2 Kalam,"Noto Sans SC",cursive;pointer-events:none;padding:0 8px}
-.cap:empty{display:none}
-.cap i{font-style:normal;display:inline-grid;place-items:center;width:1.4em;height:1.4em;border-radius:50%;background:var(--hi);color:#1c2a7c;margin-right:8px;font-size:.85em}
-.cap span{background:linear-gradient(transparent 62%,var(--glow) 62%)}
 .dimmed{opacity:.22}
 .bar{display:flex;align-items:center;gap:14px;padding:10px max(4vw,16px) max(14px,env(safe-area-inset-bottom))}
 .steps{display:flex;gap:8px;flex:1}
@@ -102,7 +98,6 @@ button:focus-visible{outline:3px solid var(--pen);outline-offset:2px}
 <div class="fig" id="fig">
  <svg id="sv" viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid meet" aria-label="Drawing of MukiIntelligence"></svg>
  <div class="tip" id="tip" hidden></div>
- <div class="cap" id="cap"></div>
 </div>
 <footer class="bar"><nav class="steps" id="steps"></nav><div class="nav"><button id="back" aria-label="Previous">←</button><button id="next">Next →</button></div></footer>
 <script>
@@ -291,7 +286,7 @@ SC.push({k:t('Board','看板'),h:t('Everything is on the board.','一切都在�
 let run=0,cur=0;
 const fxg=()=>$('sc'+cur).querySelector('#fx');
 function say(x,y,t,c='pen'){fxg().querySelectorAll('text').forEach(e=>{if(Math.abs(+e.getAttribute('x')-x)<80&&Math.abs(+e.getAttribute('y')-y)<40)e.remove()});fxg().insertAdjacentHTML('beforeend',`<text class="${c} pop" x="${x}" y="${y}" text-anchor="middle">${t}</text>`)}
-function cap(n,t){const c=$('cap');c.innerHTML='<i></i><span></span>';c.firstChild.textContent=n;c.lastChild.textContent=t;c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop')}
+function cap(){}
 function pop(id){const e=$(id);e.classList.remove('hide');e.classList.add('pop')}
 function show(id){$(id).classList.remove('hide')}
 function hide(id){$(id).classList.add('hide')}
@@ -315,7 +310,7 @@ stepsEl.innerHTML=SC.map((c,i)=>`<button data-i="${i}" aria-label="Step ${i+1}: 
 function go(i){
  if(i<0||i>=SC.length)return;
  cur=i;const my=++run,c=SC[i];
- hideTip();$('cap').innerHTML='';
+ hideTip();
  SC.forEach((s,j)=>{const g=$('sc'+j);g.innerHTML=j===i?s.build():'';g.classList.toggle('on',j===i)});
  const hd=$('head');hd.classList.remove('swap');void hd.offsetWidth;hd.classList.add('swap');
  $('h1').textContent=c.h;

@@ -1,0 +1,285 @@
+{{- /* 会话状态机的交互演示（AI 私聊答疑助手页）。{{< session-state lang="zh|en" >}}。Web Component，样式在 Shadow DOM 里，不影响页面。 */ -}}
+<session-state lang="{{ .Get "lang" | default "zh" }}"></session-state>
+{{- if not (.Page.Scratch.Get "sessionStateJS") }}{{ .Page.Scratch.Set "sessionStateJS" true }}
+<script>
+/* <session-state lang="zh|en"></session-state>
+   会话状态机的交互演示：左边是聊天，右边是状态机。上面四个场景自动演一遍，也可以自己扮演商家和运营发消息。
+   时间加速 5 倍：15 秒静默演成 3 秒。 */
+(() => {
+  const QUIET = 3000, GEN = 2200, SPEED = 5;
+
+  const T = {
+    zh: {
+      states: ['空闲', '等商家说完', 'AI 生成中'],
+      edges: { a: '商家发消息', b: '静默 15 秒', loop: '又发一条 · 重新计时', c: '又发一条', d: '运营接话', e: '出草稿 · 运营接话' },
+      chips: ['一问一答', '连发几条', '生成时补一句', '运营接话'],
+      peer: '商家', op: '运营', sendPeer: '商家发一条', sendOp: '运营回一条', speed: '时间加速 ×5',
+      draft: 'AI 草稿', sent: 'AI 草稿 · 已发送', void: '已作废', send: '发送', reading: 'AI 在读这几条',
+      hint: '选一个场景看它怎么走，或者自己扮演商家和运营发消息。',
+      cap: {
+        a: '商家发来消息。先不急着回，等他说完。',
+        loop: '又来一条，重新计时。商家常把一个问题拆成几条发。',
+        b: '15 秒没有新消息，把这一段对话整个交给 AI。',
+        c: 'AI 还在生成，商家又补了一句：停下，等他说完再一起看。',
+        e: 'AI 读完整段，给出一条草稿，运营确认后再发。',
+        merge: 'AI 把前后几条合起来重新回答，旧草稿作废，运营只看到一条待办。',
+        d: '运营自己接话了：AI 让开，没发出去的草稿作废。',
+        sent: '运营确认，草稿发出。',
+      },
+      peerMsgs: ['在吗', '这个活动怎么报名？', '能退吗', '是上周大促那单', '运费险怎么算？', '订单号 8123'],
+      opMsgs: ['我看下哈', '稍等，我查一下'],
+      replies: ['可以的，报名入口在商家后台「营销活动」里，截止到本周五。', '大促订单支持退，7 天内在后台申请就行。', '运费险按订单金额算，具体费率见这份说明。'],
+      merged: n => `（合并了 ${n} 条）`,
+      sc: [
+        { peer: ['这个活动怎么报名？'], reply: '报名入口在商家后台「营销活动」里，截止到本周五。' },
+        { peer: ['在吗', '想问下', '上周大促的订单能退吗？'], reply: '可以退的，大促订单 7 天内在后台申请就行。' },
+        { peer: ['能退吗'], reply1: '您是想退哪类订单呢？', peer2: '是上周大促那单', peer3: '订单号 8123', reply: '8123 是大促订单，支持退，7 天内在后台申请就行。' },
+        { peer: ['运费险怎么算？'], reply1: '运费险按订单金额算，费率见这份说明。', peer2: '我是新店', op: '新店有单独的政策，我直接发你' },
+      ],
+    },
+    en: {
+      states: ['Idle', 'Waiting', 'Generating'],
+      edges: { a: 'new message', b: '15 s quiet', loop: 'another one · restart timer', c: 'another one', d: 'operator replies', e: 'draft ready · operator replies' },
+      chips: ['One question', 'Split into pieces', 'Interrupt the AI', 'Human takes over'],
+      peer: 'Merchant', op: 'Operator', sendPeer: 'Merchant sends', sendOp: 'Operator replies', speed: 'Time ×5',
+      draft: 'AI draft', sent: 'AI draft · sent', void: 'Discarded', send: 'Send', reading: 'AI reads these',
+      hint: 'Pick a scenario, or play the merchant and the operator yourself.',
+      cap: {
+        a: 'A merchant writes. Don\'t answer yet: wait until they finish.',
+        loop: 'Another message, so the timer restarts. Merchants often split one question into several messages.',
+        b: '15 seconds of silence: hand the whole conversation to the AI.',
+        c: 'The merchant adds something while the AI is working: stop, wait, then read it all again.',
+        e: 'The AI reads the whole conversation and writes one draft. The operator confirms before it goes out.',
+        merge: 'The AI answers all the messages together. The old draft is discarded, so the operator sees one task.',
+        d: 'The operator replies on their own, so the AI steps aside and its unsent drafts are discarded.',
+        sent: 'The operator confirms, and the draft is sent.',
+      },
+      peerMsgs: ['Hi', 'How do I join this campaign?', 'Can I get a refund?', 'It\'s the order from last week\'s sale', 'How is shipping insurance priced?', 'Order #8123'],
+      opMsgs: ['Let me check', 'One sec, looking it up'],
+      replies: ['Sure, you can sign up under "Campaigns" in Seller Center. It closes this Friday.', 'Sale orders can be refunded within 7 days in Seller Center.', 'It depends on the order amount. Here are the rates.'],
+      merged: n => ` (merged ${n} messages)`,
+      sc: [
+        { peer: ['How do I join this campaign?'], reply: 'You can sign up under "Campaigns" in Seller Center. It closes this Friday.' },
+        { peer: ['Hi', 'quick question', 'can I refund an order from last week\'s sale?'], reply: 'Yes, sale orders can be refunded within 7 days in Seller Center.' },
+        { peer: ['Can I get a refund?'], reply1: 'Which order would you like to refund?', peer2: 'The one from last week\'s sale', peer3: 'Order #8123', reply: '#8123 is a sale order, so yes, refund it within 7 days in Seller Center.' },
+        { peer: ['How is shipping insurance priced?'], reply1: 'It depends on the order amount. Here are the rates.', peer2: 'I\'m a new store', op: 'New stores have their own policy, I\'ll send it to you' },
+      ],
+    },
+  };
+
+  const CSS = `
+:host{--bg:#fff;--fg:#1a1a1a;--plate:#f6f6f5;--line:rgba(26,26,26,.12);--acc:#3e63dd;--accT:color-mix(in srgb,var(--acc) 12%,var(--bg));
+  --mut:color-mix(in srgb,var(--fg) 45%,transparent);--faint:color-mix(in srgb,var(--fg) 22%,transparent);
+  display:block;margin:0 0 48px;font-family:"Inter","PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;color:var(--fg)}
+@media(prefers-color-scheme:dark){:host{--bg:#111;--fg:#d4d4d4;--plate:#1b1b1b;--line:rgba(212,212,212,.16);--acc:#8ea5ff}}
+*{box-sizing:border-box}
+.wrap{background:var(--plate);border-radius:8px;padding:16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.chip{font:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer;transition:all .2s}
+.chip:hover{border-color:var(--mut)}
+.chip.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.chip .n{opacity:.45;margin-right:6px;font-variant-numeric:tabular-nums}
+.stage{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:14px}
+@media(max-width:640px){.stage{grid-template-columns:1fr}.machine{order:-1}}
+.chat{background:var(--bg);border-radius:6px;display:flex;flex-direction:column;height:340px;overflow:hidden}
+.head{font-size:12px;color:var(--mut);padding:10px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+.list{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;scroll-behavior:smooth}
+.msg{max-width:84%;font-size:13px;line-height:19px;padding:7px 10px;border-radius:10px;animation:in .28s ease-out;transition:opacity .3s,box-shadow .3s,background .3s}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.peer{align-self:flex-start;background:color-mix(in srgb,var(--fg) 7%,var(--bg));border-bottom-left-radius:3px}
+.peer.read{box-shadow:0 0 0 1.5px var(--acc)}
+.op{align-self:flex-end;background:var(--fg);color:var(--bg);border-bottom-right-radius:3px}
+.ai{align-self:flex-end;background:var(--bg);border:1.5px dashed var(--acc);border-bottom-right-radius:3px}
+.ai.sent{border-style:solid;background:var(--accT)}
+.ai.void{opacity:.38;border-color:var(--faint)}
+.ai.void .tx{text-decoration:line-through}
+.tag{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:11px;color:var(--acc);margin:0 0 3px}
+.ai.void .tag{color:var(--mut)}
+.sendb{font:inherit;font-size:11px;padding:2px 9px;border-radius:999px;border:none;background:var(--acc);color:#fff;cursor:pointer}
+.foot{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line);align-items:center}
+.btn{font:inherit;font-size:12px;padding:7px 11px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}
+.btn:hover{border-color:var(--mut)}
+.btn.o{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.speed{margin-left:auto;font-size:11px;color:var(--mut)}
+.machine{display:flex;flex-direction:column;justify-content:space-between;min-height:340px}
+svg{width:100%;height:auto;display:block;overflow:visible}
+.node{fill:var(--bg);stroke:var(--faint);stroke-width:1.5;transition:fill .3s,stroke .3s}
+.st.on .node{fill:var(--accT);stroke:var(--acc)}
+.nl{font-size:13px;font-weight:500;fill:var(--mut);transition:fill .3s}
+.st.on .nl{fill:var(--fg)}
+.sub{font-size:11px;fill:var(--acc);font-variant-numeric:tabular-nums}
+.ring{fill:none;stroke:var(--acc);stroke-width:3;stroke-linecap:round}
+.spin{fill:none;stroke:var(--acc);stroke-width:3;stroke-linecap:round;transform-box:fill-box;transform-origin:center;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.ed{fill:none;stroke:var(--faint);stroke-width:1.3;transition:stroke .4s}
+.ed.fire{stroke:var(--acc);stroke-width:1.8}
+.el{font-size:11px;fill:var(--mut);transition:fill .4s}
+.el.fire{fill:var(--acc);font-weight:500}
+.ah{fill:var(--faint)} .ahA{fill:var(--acc)}
+.tok{fill:var(--acc)}
+.cap{font-size:14px;line-height:22px;min-height:44px;padding:4px 4px 0;transition:opacity .25s}
+.cap.fade{opacity:0}
+`;
+
+  const P = {
+    a: 'M112 112 L184 112', b: 'M276 112 L348 112', c: 'M348 136 L276 136',
+    loop: 'M212 74 C 196 22, 264 22, 248 74',
+    d: 'M206 152 C 190 198, 112 198, 94 154', e: 'M376 154 C 352 252, 98 252, 80 160',
+  };
+  const LBL = { a: [148, 100], b: [312, 100], c: [312, 154], loop: [230, 18], d: [150, 204], e: [230, 238] };
+  const NX = [66, 230, 394], NY = 120, R = 42, C = 2 * Math.PI * (R + 6);
+
+  class SessionState extends HTMLElement {
+    connectedCallback() {
+      const L = this.t = T[this.getAttribute('lang') === 'en' ? 'en' : 'zh'];
+      const root = this.attachShadow({ mode: 'open' });
+      const edge = k => `<path class="ed" id="p-${k}" d="${P[k]}" marker-end="url(#m-${k})"/>
+        <marker id="m-${k}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="ah"/></marker>
+        <text class="el" id="l-${k}" x="${LBL[k][0]}" y="${LBL[k][1]}" text-anchor="middle">${L.edges[k]}</text>`;
+      root.innerHTML = `<style>${CSS}</style><div class="wrap">
+        <div class="chips">${L.chips.map((c, i) => `<button class="chip" data-i="${i}"><span class="n">${i + 1}</span>${c}</button>`).join('')}</div>
+        <div class="stage">
+          <div class="chat"><div class="head"><span>${L.peer} ↔ ${L.op}</span></div><div class="list"></div>
+            <div class="foot"><button class="btn" data-a="peer">${L.sendPeer}</button><button class="btn o" data-a="op">${L.sendOp}</button><span class="speed">${L.speed}</span></div></div>
+          <div class="machine"><svg viewBox="14 0 432 252" role="img" aria-label="${L.states.join(' / ')}">
+            ${Object.keys(P).map(edge).join('')}
+            ${L.states.map((s, i) => `<g class="st" id="s${i}"><circle class="node" cx="${NX[i]}" cy="${NY}" r="${R}"/>
+              <text class="nl" x="${NX[i]}" y="${NY + 4}" text-anchor="middle">${s}</text></g>`).join('')}
+            <circle class="ring" id="ring" cx="${NX[1]}" cy="${NY}" r="${R + 6}" stroke-dasharray="${C}" stroke-dashoffset="${C}" transform="rotate(-90 ${NX[1]} ${NY})" opacity="0"/>
+            <text class="sub" id="cd" x="${NX[1]}" y="${NY + 22}" text-anchor="middle"></text>
+            <circle class="spin" id="spin" cx="${NX[2]}" cy="${NY}" r="${R + 6}" stroke-dasharray="${C * 0.22} ${C}" opacity="0"/>
+            <circle class="tok" id="tok" r="4" opacity="0"/>
+          </svg><div class="cap">${L.hint}</div></div>
+        </div></div>`;
+      const $ = s => root.querySelector(s);
+      this.$ = $; this.list = $('.list'); this.capEl = $('.cap');
+      root.querySelectorAll('.chip').forEach(b => b.onclick = () => this.play(+b.dataset.i));
+      $('[data-a=peer]').onclick = () => { this.stopScript(); this.peer(L.peerMsgs[this.pi++ % L.peerMsgs.length]); };
+      $('[data-a=op]').onclick = () => { this.stopScript(); this.op(L.opMsgs[this.oi++ % L.opMsgs.length]); };
+      this.pi = 0; this.oi = 0; this.reset();
+      this.timer = setInterval(() => this.frame(performance.now()), 40);
+      new IntersectionObserver((es, ob) => { if (es[0].isIntersecting) { ob.disconnect(); this.play(0); } }, { threshold: .5 }).observe(this);
+    }
+
+    disconnectedCallback() { clearInterval(this.timer); this.stopScript(); }
+
+    reset() {
+      this.state = 0; this.quietAt = 0; this.genAt = 0; this.segStart = 0; this.msgs = [];
+      this.list.innerHTML = ''; this.setState(0);
+    }
+
+    // —— 状态机 ——
+    setState(s) {
+      this.state = s;
+      [0, 1, 2].forEach(i => this.$('#s' + i).classList.toggle('on', i === s));
+      this.$('#spin').setAttribute('opacity', s === 2 ? 1 : 0);
+      this.$('#ring').setAttribute('opacity', s === 1 ? 1 : 0);
+      if (s !== 1) this.$('#cd').textContent = '';
+    }
+    fire(k, cap) {
+      const p = this.$('#p-' + k), l = this.$('#l-' + k), m = this.$('#m-' + k).firstChild;
+      [p, l].forEach(x => x.classList.add('fire')); m.setAttribute('class', 'ahA');
+      clearTimeout(p._t); p._t = setTimeout(() => { [p, l].forEach(x => x.classList.remove('fire')); m.setAttribute('class', 'ah'); }, 1400);
+      const tok = this.$('#tok'), len = p.getTotalLength(), t0 = performance.now();
+      const step = now => { const f = Math.min(1, (now - t0) / 480), pt = p.getPointAtLength(len * (1 - Math.pow(1 - f, 3)));
+        tok.setAttribute('cx', pt.x); tok.setAttribute('cy', pt.y); tok.setAttribute('opacity', f < 1 ? 1 : 0); if (f < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+      if (cap) this.caption(cap);
+    }
+    caption(k) {
+      const el = this.capEl, txt = this.t.cap[k] || k;
+      el.classList.add('fade'); clearTimeout(el._t);
+      el._t = setTimeout(() => { el.textContent = txt; el.classList.remove('fade'); }, 200);
+    }
+    frame(now) {
+      if (this.state === 1) {
+        const left = Math.max(0, this.quietAt - now), f = left / QUIET;
+        this.$('#ring').setAttribute('stroke-dashoffset', C * (1 - f));
+        this.$('#cd').textContent = Math.ceil(left * SPEED / 1000) + 's';
+        if (left <= 0) this.startGen();
+      } else if (this.state === 2 && now >= this.genAt) this.finishGen();
+    }
+
+    // —— 事件 ——
+    peer(text) {
+      this.add('peer', text);
+      if (this.state === 0) { this.setState(1); this.fire('a', 'a'); }
+      else if (this.state === 1) this.fire('loop', 'loop');
+      else { this.setState(1); this.fire('c', 'c'); this.read(false); }
+      this.quietAt = performance.now() + QUIET;
+    }
+    op(text) {
+      const voided = this.voidDrafts();
+      this.add('op', text);
+      this.segStart = this.msgs.length; this.read(false);
+      if (this.state === 1) { this.setState(0); this.fire('d', 'd'); }
+      else if (this.state === 2) { this.setState(0); this.fire('e', 'd'); }
+      else if (voided) this.caption('d');
+    }
+    startGen() { this.setState(2); this.genAt = performance.now() + GEN; this.fire('b', 'b'); this.read(true); }
+    finishGen() {
+      const seg = this.msgs.slice(this.segStart).filter(m => m.kind === 'peer').length;
+      const merged = this.voidDrafts();
+      let text = this.nextReply || this.t.replies[this.pi % this.t.replies.length];
+      if (!this.nextReply && seg > 1) text += this.t.merged(seg);
+      this.nextReply = null;
+      this.addDraft(text); this.read(false);
+      this.setState(0); this.fire('e', merged ? 'merge' : 'e');
+    }
+
+    // —— 聊天 ——
+    add(kind, text) {
+      const el = document.createElement('div'); el.className = 'msg ' + kind; el.textContent = text;
+      this.list.appendChild(el); this.msgs.push({ kind, el }); this.list.scrollTop = 1e6; return el;
+    }
+    addDraft(text) {
+      const L = this.t, el = document.createElement('div'); el.className = 'msg ai';
+      el.innerHTML = `<div class="tag"><span>${L.draft}</span><button class="sendb">${L.send}</button></div><div class="tx"></div>`;
+      el.querySelector('.tx').textContent = text;
+      el.querySelector('.sendb').onclick = () => { this.stopScript(); this.sendDraft(el); };
+      this.list.appendChild(el); this.msgs.push({ kind: 'ai', el, pending: true }); this.list.scrollTop = 1e6;
+    }
+    sendDraft(el) {
+      const m = this.msgs.find(x => x.el === el); if (!m || !m.pending) return;
+      m.pending = false; el.classList.add('sent'); el.querySelector('.tag').innerHTML = `<span>${this.t.sent}</span>`;
+      this.segStart = this.msgs.length; this.caption('sent');
+    }
+    voidDrafts() {
+      let n = 0;
+      this.msgs.forEach(m => { if (m.pending) { m.pending = false; n++; m.el.classList.add('void'); m.el.querySelector('.tag').innerHTML = `<span>${this.t.void}</span>`; } });
+      return n;
+    }
+    read(on) { this.msgs.forEach((m, i) => m.el.classList.toggle('read', on && i >= this.segStart && m.kind === 'peer')); }
+
+    // —— 场景 ——
+    stopScript() { this.run = (this.run || 0) + 1; this.root().querySelectorAll('.chip').forEach(c => c.classList.remove('on')); }
+    root() { return this.shadowRoot; }
+    async play(i) {
+      this.stopScript(); const id = this.run;
+      this.root().querySelectorAll('.chip').forEach((c, j) => c.classList.toggle('on', j === i));
+      this.reset(); const s = this.t.sc[i];
+      const sleep = ms => new Promise((ok, no) => setTimeout(() => id === this.run ? ok() : no(), ms));
+      const until = f => new Promise((ok, no) => { const k = () => id !== this.run ? no() : f() ? ok() : setTimeout(k, 60); k(); });
+      const lastDraft = () => [...this.msgs].reverse().find(m => m.kind === 'ai');
+      const draftDone = () => this.state === 0 && lastDraft();
+      try {
+        await sleep(500);
+        for (const [j, t] of s.peer.entries()) { this.peer(t); if (j < s.peer.length - 1) await sleep(1500); }
+        if (i === 2) {
+          this.nextReply = s.reply1; await until(draftDone); await sleep(1600);
+          this.peer(s.peer2); await until(() => this.state === 2); await sleep(900);
+          this.peer(s.peer3); this.nextReply = s.reply; await until(() => this.state === 2); await until(() => this.state === 0);
+          await sleep(1800); this.sendDraft(lastDraft().el);
+        } else if (i === 3) {
+          this.nextReply = s.reply1; await until(draftDone); await sleep(1600);
+          this.peer(s.peer2); await sleep(1400); this.op(s.op);
+        } else {
+          this.nextReply = s.reply; await until(draftDone); await sleep(1800); this.sendDraft(lastDraft().el);
+        }
+      } catch (_) { /* 被打断：换了场景或用户自己动手 */ }
+    }
+  }
+  if (!customElements.get('session-state')) customElements.define('session-state', SessionState);
+})();
+</script>
+{{- end }}

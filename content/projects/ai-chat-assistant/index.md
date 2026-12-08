@@ -29,6 +29,10 @@ draft: false
 **评测台**　对照依据和理由，一条条判断 AI 回得对不对。
 {{< /side >}}
 
+## 会话状态机
+
+{{< session-state lang="zh" >}}
+
 ## 它怎么运作
 
 ![架构设计](21-architecture.svg)

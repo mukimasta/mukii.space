@@ -61,3 +61,4 @@ mukii.space 的样子。2026-11 和 Hanlin 一起定下，参考 paco.me。改�
 
 1. SoundMat 主页是独立设计的单页，自有字体和样式。
 2. Professional、Journey 两页保留各自原有的版式，只换成了全站字体。
+3. MukiIntelligence 项目页是满屏的分步动画（2026-12-07 Hanlin 定）：手绘线稿风格，一页讲一件事，点「下一步」才往下走。模板是 `layouts/projects/showcase.html`，页面在 front matter 里写 `layout: "showcase"`；手写字用 Google Fonts 的 Kalam，其余用全站字体。
